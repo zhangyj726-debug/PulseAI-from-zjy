@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PulseAI · 中医脉搏波分析系统</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg-primary: #05080f;
+    --bg-secondary: #0a1128;
+    --bg-card: rgba(10, 17, 40, 0.85);
+    --cyan: #00f0ff;
+    --cyan-dim: rgba(0, 240, 255, 0.15);
+    --magenta: #ff2d95;
+    --magenta-dim: rgba(255, 45, 149, 0.15);
+    --green: #39ff14;
+    --yellow: #ffe600;
+    --text-primary: #e0e8f5;
+    --text-dim: #6b7fa3;
+    --border: rgba(0, 240, 255, 0.2);
+    --glow-cyan: 0 0 20px rgba(0, 240, 255, 0.3), 0 0 60px rgba(0, 240, 255, 0.1);
+    --glow-magenta: 0 0 20px rgba(255, 45, 149, 0.3), 0 0 60px rgba(255, 45, 149, 0.1);
+  }
+
+  body {
+    font-family: 'Rajdhani', sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── 背景动效 ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse at 20% 50%, rgba(0, 240, 255, 0.04) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 20%, rgba(255, 45, 149, 0.03) 0%, transparent 50%),
+      repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0, 240, 255, 0.015) 2px, rgba(0, 240, 255, 0.015) 4px);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 24px 32px;
+  }
+
+  /* ── 头部 ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 32px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .logo-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, var(--cyan), var(--magenta));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    box-shadow: var(--glow-cyan);
+  }
+
+  .logo-text {
+    font-family: 'Orbitron', monospace;
+    font-size: 28px;
+    font-weight: 900;
+    background: linear-gradient(90deg, var(--cyan), var(--magenta));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 3px;
+  }
+
+  .logo-sub {
+    font-size: 12px;
+    color: var(--text-dim);
+    letter-spacing: 4px;
+    text-transform: uppercase;
+  }
+
+  .header-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--green);
+  }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    animation: pulse-dot 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  /* ── 上传区域 ── */
+  .upload-zone {
+    position: relative;
+    border: 2px dashed var(--border);
+    border-radius: 16px;
+    padding: 48px 32px;
+    text-align: center;
+    background: var(--bg-card);
+    backdrop-filter: blur(12px);
+    transition: all 0.3s ease;
+    cursor: pointer;
+    margin-bottom: 28px;
+  }
+
+  .upload-zone:hover,
+  .upload-zone.drag-over {
+    border-color: var(--cyan);
+    background: var(--cyan-dim);
+    box-shadow: var(--glow-cyan);
+  }
+
+  .upload-zone.drag-over .upload-icon {
+    transform: scale(1.2);
+    color: var(--magenta);
+  }
+
+  .upload-icon {
+    font-size: 52px;
+    margin-bottom: 16px;
+    transition: all 0.3s ease;
+  }
+
+  .upload-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--cyan);
+    margin-bottom: 8px;
+    letter-spacing: 2px;
+  }
+
+  .upload-hint {
+    color: var(--text-dim);
+    font-size: 14px;
+  }
+
+  .upload-hint em {
+    color: var(--cyan);
+    font-style: normal;
+    cursor: pointer;
+  }
+
+  #fileInput { display: none; }
+
+  .file-badge {
+    display: none;
+    margin-top: 16px;
+    padding: 10px 20px;
+    background: rgba(0, 240, 255, 0.08);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 14px;
+    color: var(--cyan);
+  }
+
+  .file-badge.show { display: inline-block; }
+
+  .analyze-btn {
+    display: none;
+    margin-top: 20px;
+    padding: 14px 48px;
+    font-family: 'Orbitron', monospace;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    color: var(--bg-primary);
+    background: linear-gradient(135deg, var(--cyan), var(--magenta));
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+  }
+
+  .analyze-btn.show { display: inline-block; }
+
+  .analyze-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 30px rgba(0, 240, 255, 0.4), 0 6px 30px rgba(255, 45, 149, 0.3);
+  }
+
+  .analyze-btn:active { transform: translateY(0); }
+
+  .analyze-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  /* ── 结果面板 ── */
+  .results {
+    display: none;
+    gap: 24px;
+    grid-template-columns: 320px 1fr;
+    margin-top: 8px;
+  }
+
+  .results.show {
+    display: grid;
+    animation: fadeUp 0.6s ease;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .metrics-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .metric-card {
+    background: var(--bg-card);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 24px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .metric-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 4px;
+    height: 100%;
+  }
+
+  .metric-card.heart-rate::before { background: linear-gradient(180deg, var(--magenta), var(--cyan)); }
+  .metric-card.peaks::before { background: var(--cyan); }
+  .metric-card.duration::before { background: var(--green); }
+  .metric-card.amplitude::before { background: var(--yellow); }
+
+  .metric-label {
+    font-size: 12px;
+    color: var(--text-dim);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .metric-value {
+    font-family: 'Orbitron', monospace;
+    font-size: 42px;
+    font-weight: 900;
+    line-height: 1;
+  }
+
+  .metric-unit {
+    font-size: 16px;
+    font-weight: 400;
+    color: var(--text-dim);
+    margin-left: 4px;
+  }
+
+  .metric-card.heart-rate .metric-value {
+    color: var(--magenta);
+    text-shadow: 0 0 30px rgba(255, 45, 149, 0.5);
+  }
+
+  .metric-card.peaks .metric-value { color: var(--cyan); }
+  .metric-card.duration .metric-value { color: var(--green); }
+  .metric-card.amplitude .metric-value { color: var(--yellow); }
+
+  /* ── 心跳动画 ── */
+  .heartbeat {
+    animation: heartbeat 1s ease-in-out infinite;
+  }
+
+  @keyframes heartbeat {
+    0%, 100% { transform: scale(1); }
+    14% { transform: scale(1.08); }
+    28% { transform: scale(1); }
+    42% { transform: scale(1.05); }
+    56% { transform: scale(1); }
+  }
+
+  /* ── 图表 ── */
+  .chart-panel {
+    background: var(--bg-card);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    min-height: 420px;
+  }
+
+  .chart-title {
+    font-family: 'Orbitron', monospace;
+    font-size: 13px;
+    color: var(--cyan);
+    letter-spacing: 3px;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+  }
+
+  #waveChart { width: 100%; height: 380px; }
+
+  /* ── 加载 & 错误 ── */
+  .loading-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 8, 15, 0.85);
+    z-index: 999;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .loading-overlay.show { display: flex; }
+
+  .spinner {
+    width: 60px;
+    height: 60px;
+    border: 3px solid var(--cyan-dim);
+    border-top-color: var(--cyan);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading-text {
+    font-family: 'Orbitron', monospace;
+    font-size: 16px;
+    color: var(--cyan);
+    letter-spacing: 4px;
+  }
+
+  .error-toast {
+    display: none;
+    position: fixed;
+    top: 24px;
+    right: 24px;
+    padding: 16px 28px;
+    background: rgba(255, 45, 149, 0.15);
+    border: 1px solid var(--magenta);
+    border-radius: 10px;
+    color: var(--magenta);
+    font-size: 14px;
+    z-index: 1000;
+    max-width: 420px;
+    animation: fadeUp 0.3s ease;
+  }
+
+  .error-toast.show { display: block; }
+
+  /* ── 扫描线特效 ── */
+  .scanline {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+    opacity: 0.08;
+    animation: scanline 4s linear infinite;
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  @keyframes scanline {
+    0% { top: 0; }
+    100% { top: 100vh; }
+  }
+
+  @media (max-width: 900px) {
+    .results.show { grid-template-columns: 1fr; }
+    .container { padding: 16px; }
+    .metric-value { font-size: 32px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="scanline"></div>
+
+<!-- 加载遮罩 -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="spinner"></div>
+  <div class="loading-text">ANALYZING PULSE...</div>
+</div>
+
+<!-- 错误提示 -->
+<div class="error-toast" id="errorToast"></div>
+
+<div class="container">
+  <header>
+    <div class="logo">
+      <div class="logo-icon">♥</div>
+      <div>
+        <div class="logo-text">PULSEAI</div>
+        <div class="logo-sub">Traditional Chinese Medicine Pulse Analyzer</div>
+      </div>
+    </div>
+    <div class="header-status">
+      <div class="status-dot"></div>
+      SYSTEM ONLINE
+    </div>
+  </header>
+
+  <!-- 上传区 -->
+  <div class="upload-zone" id="uploadZone">
+    <div class="upload-icon">⬆</div>
+    <div class="upload-title">DROP XLSX HERE</div>
+    <div class="upload-hint">拖拽文件到此处，或 <em onclick="document.getElementById('fileInput').click()">点击选择</em></div>
+    <div class="file-badge" id="fileBadge"></div>
+    <br>
+    <button class="analyze-btn" id="analyzeBtn" onclick="analyzeFile()">▶ ANALYZE</button>
+    <input type="file" id="fileInput" accept=".xlsx,.xls">
+  </div>
+
+  <!-- 结果面板 -->
+  <div class="results" id="results">
+    <div class="metrics-panel">
+      <div class="metric-card heart-rate">
+        <div class="metric-label">Heart Rate</div>
+        <div class="metric-value heartbeat" id="valHR">--<span class="metric-unit">BPM</span></div>
+      </div>
+      <div class="metric-card peaks">
+        <div class="metric-label">Detected Peaks</div>
+        <div class="metric-value" id="valPeaks">--</div>
+      </div>
+      <div class="metric-card duration">
+        <div class="metric-label">Duration</div>
+        <div class="metric-value" id="valDuration">--<span class="metric-unit">s</span></div>
+      </div>
+      <div class="metric-card amplitude">
+        <div class="metric-label">Amplitude Mean</div>
+        <div class="metric-value" id="valAmp">--</div>
+      </div>
+    </div>
+    <div class="chart-panel">
+      <div class="chart-title">▸ Pulse Waveform</div>
+      <div id="waveChart"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_URL = 'http://localhost:8000/api/v1/analyze';
+
+const uploadZone = document.getElementById('uploadZone');
+const fileInput = document.getElementById('fileInput');
+const fileBadge = document.getElementById('fileBadge');
+const analyzeBtn = document.getElementById('analyzeBtn');
+const loadingOverlay = document.getElementById('loadingOverlay');
+const errorToast = document.getElementById('errorToast');
+const resultsPanel = document.getElementById('results');
+
+let selectedFile = null;
+let chart = null;
+
+// ── 拖拽上传 ──────────────────────────────────────────────
+uploadZone.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  uploadZone.classList.add('drag-over');
+});
+
+uploadZone.addEventListener('dragleave', () => {
+  uploadZone.classList.remove('drag-over');
+});
+
+uploadZone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  uploadZone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) handleFile(file);
+});
+
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) handleFile(fileInput.files[0]);
+});
+
+function handleFile(file) {
+  const ext = file.name.split('.').pop().toLowerCase();
+  if (!['xlsx', 'xls'].includes(ext)) {
+    showError('不支持的文件格式，请上传 .xlsx 或 .xls 文件');
+    return;
+  }
+  selectedFile = file;
+  fileBadge.textContent = `📄 ${file.name}  (${(file.size / 1024).toFixed(1)} KB)`;
+  fileBadge.classList.add('show');
+  analyzeBtn.classList.add('show');
+}
+
+// ── 分析请求 ──────────────────────────────────────────────
+async function analyzeFile() {
+  if (!selectedFile) return;
+  analyzeBtn.disabled = true;
+  loadingOverlay.classList.add('show');
+  hideError();
+
+  const formData = new FormData();
+  formData.append('file', selectedFile);
+  formData.append('sample_rate', '100');
+
+  try {
+    const resp = await fetch(API_URL, { method: 'POST', body: formData });
+    const data = await resp.json();
+
+    if (!resp.ok) {
+      showError(data.detail || '分析失败，请检查数据格式');
+      return;
+    }
+    renderResults(data);
+  } catch (err) {
+    showError('网络错误: 无法连接分析服务，请确认后端已启动');
+  } finally {
+    loadingOverlay.classList.remove('show');
+    analyzeBtn.disabled = false;
+  }
+}
+
+// ── 渲染结果 ──────────────────────────────────────────────
+function renderResults(data) {
+  resultsPanel.classList.add('show');
+
+  document.getElementById('valHR').innerHTML =
+    `${data.heart_rate_bpm}<span class="metric-unit">BPM</span>`;
+  document.getElementById('valPeaks').textContent = data.peak_count;
+  document.getElementById('valDuration').innerHTML =
+    `${data.duration_s}<span class="metric-unit">s</span>`;
+  document.getElementById('valAmp').textContent =
+    data.features?.amplitude_mean?.toFixed(3) ?? '--';
+
+  renderChart(data);
+}
+
+// ── ECharts 波形图 ────────────────────────────────────────
+function renderChart(data) {
+  if (!chart) {
+    chart = echarts.init(document.getElementById('waveChart'), null, { renderer: 'canvas' });
+    window.addEventListener('resize', () => chart.resize());
+  }
+
+  const peakTimes = data.peaks.time;
+  const peakValues = data.peaks.pressure;
+
+  // 构造 markPoint 数据
+  const markPointData = peakTimes.map((t, i) => ({
+    coord: [t, peakValues[i]],
+    symbol: 'pin',
+    symbolSize: 28,
+    itemStyle: { color: '#ff2d95' },
+    label: { show: false },
+  }));
+
+  chart.setOption({
+    backgroundColor: 'transparent',
+    animation: true,
+    animationDuration: 1200,
+    grid: { top: 30, right: 30, bottom: 40, left: 55 },
+    xAxis: {
+      type: 'value',
+      name: '时间 (s)',
+      nameTextStyle: { color: '#6b7fa3', fontSize: 12 },
+      axisLine: { lineStyle: { color: '#1e3a5f' } },
+      axisTick: { lineStyle: { color: '#1e3a5f' } },
+      axisLabel: { color: '#6b7fa3', fontSize: 11 },
+      splitLine: { lineStyle: { color: 'rgba(0,240,255,0.04)' } },
+    },
+    yAxis: {
+      type: 'value',
+      name: '压力值',
+      nameTextStyle: { color: '#6b7fa3', fontSize: 12 },
+      axisLine: { lineStyle: { color: '#1e3a5f' } },
+      axisTick: { lineStyle: { color: '#1e3a5f' } },
+      axisLabel: { color: '#6b7fa3', fontSize: 11 },
+      splitLine: { lineStyle: { color: 'rgba(0,240,255,0.06)' } },
+    },
+    series: [
+      {
+        type: 'line',
+        data: buildWaveData(data),
+        smooth: 0.3,
+        showSymbol: false,
+        lineStyle: { color: '#00f0ff', width: 2, shadowColor: 'rgba(0,240,255,0.4)', shadowBlur: 8 },
+        areaStyle: {
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: 'rgba(0,240,255,0.18)' },
+            { offset: 1, color: 'rgba(0,240,255,0.01)' },
+          ]),
+        },
+        markPoint: {
+          data: markPointData,
+          animation: true,
+        },
+      },
+    ],
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: 'rgba(10,17,40,0.92)',
+      borderColor: '#00f0ff',
+      borderWidth: 1,
+      textStyle: { color: '#e0e8f5', fontSize: 13 },
+      formatter: (p) => {
+        const d = p[0];
+        return `<b>${d.data[0].toFixed(3)}s</b><br/>压力: <span style="color:#00f0ff;font-weight:bold">${d.data[1].toFixed(4)}</span>`;
+      },
+    },
+  });
+}
+
+function buildWaveData(data) {
+  // 优先使用后端返回的完整波形数据
+  if (data.waveform && data.waveform.time) {
+    return data.waveform.time.map((t, i) => [t, data.waveform.pressure[i]]);
+  }
+
+  // 降级: 用波峰高斯插值
+  const peakT = data.peaks.time;
+  const peakV = data.peaks.pressure;
+  const n = data.sample_count;
+  const sampleRate = data.sample_rate;
+  const result = [];
+
+  for (let i = 0; i < n; i++) {
+    const t = i / sampleRate;
+    let val = 0;
+    for (let p = 0; p < peakT.length; p++) {
+      const dt = t - peakT[p];
+      val += peakV[p] * Math.exp(-(dt * dt) / 0.0072);
+    }
+    result.push([+t.toFixed(4), +val.toFixed(4)]);
+  }
+  return result;
+}
+
+// ── 错误提示 ──────────────────────────────────────────────
+function showError(msg) {
+  errorToast.textContent = '⚠ ' + msg;
+  errorToast.classList.add('show');
+  setTimeout(() => errorToast.classList.remove('show'), 6000);
+}
+
+function hideError() {
+  errorToast.classList.remove('show');
+}
+</script>
+</body>
+</html>

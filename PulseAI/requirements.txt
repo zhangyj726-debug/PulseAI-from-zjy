@@ -1,0 +1,19 @@
+# 数据处理
+pandas>=2.2
+openpyxl>=3.1
+
+# 科学计算与信号处理
+numpy>=1.26
+scipy>=1.12
+
+# 绘图
+matplotlib>=3.8
+
+# 后端框架
+fastapi>=0.115
+uvicorn>=0.34
+python-multipart>=0.0.9
+
+# 测试
+pytest>=8.0
+httpx>=0.27
