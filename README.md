@@ -34,11 +34,25 @@
 │       └── index.html      # 系统主界面
 └── README.md               # 项目说明文档
 
-⚙️ 快速启动 (Quick Start)
-环境配置:
-在 CloudStudio 终端执行：cd PulseAI
+⚡ 快速启动 (Quick Start)
+
+1. 环境配置
+在终端执行以下命令进入项目并安装依赖：
+bash
+cd PulseAI
 pip install -r requirements.txt
-启动后端:python run.py
-连接前端:打开 web/index.html，将 API_URL 替换为 CloudStudio 端口管理生成的 8000 端口预览地址。
-📊 算法逻辑简述系统通过高斯滤波对原始脉搏波数据进行预处理，利用动态阈值算法捕捉压力信号波峰。其中心率计算公式为：
-<img width="334" height="112" alt="image" src="https://github.com/user-attachments/assets/43d6a354-7667-4f56-8b39-47b97e701aa2" />
+2. 启动后端大脑
+执行运行脚本启动分析引擎：
+python run.py
+3. 连接赛博前端
+打开 web/index.html。
+找到 API_URL 变量。
+将其替换为 CloudStudio 端口管理生成的 8000 端口 预览地址
+📊 算法逻辑简述
+系统通过高斯滤波对原始脉搏波数据进行预处理，利用动态阈值算法捕捉压力信号波峰。其中核心心率计算公式为：
+
+$$
+BPM = \frac{60 \times SampleRate}{MeanInterval}
+$$
+
+> **公式说明**：$SampleRate$ 为采样率，$MeanInterval$ 为波峰平均间距。
