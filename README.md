@@ -51,8 +51,4 @@ python run.py
 📊 算法逻辑简述
 系统通过高斯滤波对原始脉搏波数据进行预处理，利用动态阈值算法捕捉压力信号波峰。其中核心心率计算公式为：
 
-$$
-BPM = \frac{60 \times SampleRate}{MeanInterval}
-$$
-
-> **公式说明**：$SampleRate$ 为采样率，$MeanInterval$ 为波峰平均间距。
+![Formula](https://render.githubusercontent.com/render/math?math=BPM%20%3D%20%5Cfrac%7B60%20%5Ctimes%20SampleRate%7D%7BMeanInterval%7D)
